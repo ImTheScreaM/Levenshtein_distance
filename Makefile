@@ -1,4 +1,3 @@
-# Сборка библиотеки edit_distance, приложения и тестов
 CC      ?= gcc
 AR      ?= ar
 CFLAGS  ?= -std=c11 -Wall -Wextra -O2
@@ -9,7 +8,6 @@ SRC   = src/ed_common.c src/ed_dp.c src/ed_bitpar.c
 OBJ   = $(SRC:src/%.c=$(BUILD)/%.o)
 LIB   = $(BUILD)/libedit.a
 
-# Параметры сборки зависят от операционной системы
 ifeq ($(OS),Windows_NT)
   EXE     = .exe
   SHARED  = $(BUILD)/edit_distance.dll
@@ -29,19 +27,22 @@ TEST  = $(BUILD)/test_random$(EXE)
 CASES = $(BUILD)/test_cases$(EXE)
 BENCH = $(BUILD)/bench$(EXE)
 
-.PHONY: all shared test cases bench sanitize clean
+.PHONY: all build shared test cases bench sanitize clean
 
 all: $(LIB) $(APP) $(SHARED)
+build: all
 
 shared: $(SHARED)
 
 $(LIB): $(OBJ)
 	$(AR) rcs $@ $^
 
-$(BUILD)/%.o: src/%.c | $(BUILD)
+$(BUILD)/%.o: src/%.c
+	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
-$(SHARED): $(SRC) | $(BUILD)
+$(SHARED): $(SRC)
+	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Iinclude -Isrc $(SHFLAGS) $(SRC) -o $@
 
 $(APP): app/main.c $(LIB)
@@ -66,17 +67,14 @@ cases: $(CASES)
 bench: $(BENCH)
 	./$(BENCH)
 
-# Проверка на утечки памяти и неопределённое поведение
-sanitize: | $(BUILD)
+sanitize:
+	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -g -O1 -fsanitize=address,undefined -Iinclude -Isrc \
 	    tests/test_random.c $(SRC) -o $(BUILD)/test_random_san
 	$(CC) -std=c11 -g -O1 -fsanitize=address,undefined -Iinclude -Isrc \
 	    tests/test_cases.c $(SRC) -o $(BUILD)/test_cases_san
 	./$(BUILD)/test_cases_san
 	./$(BUILD)/test_random_san
-
-$(BUILD):
-	mkdir -p $(BUILD)
 
 clean:
 	rm -rf $(BUILD)
